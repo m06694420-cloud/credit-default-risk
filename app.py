@@ -21,10 +21,18 @@ app = FastAPI(title='CredResolve AI')
 # 1. MySQL connection
 @contextmanager
 def db():
-    conn = pymysql.connect(host=os.getenv('DB_HOST', 'localhost'),
-        port=int(os.getenv('DB_PORT', '3306')), user=os.getenv('DB_USER', 'root'),
-        password=os.getenv('DB_PASSWORD', ''), database='credresolve_demo',
-        cursorclass=pymysql.cursors.DictCursor)
+conn = pymysql.connect(
+    host=os.getenv('DB_HOST'),
+    port=int(os.getenv('DB_PORT', '4000')),
+    user=os.getenv('DB_USER'),
+    password=os.getenv('DB_PASSWORD'),
+    database='credresolve_demo',
+    ssl={
+        'ca': os.getenv('CA_PATH'),
+        'check_hostname': True
+    },
+    cursorclass=pymysql.cursors.DictCursor
+)
     try:
         with conn.cursor() as c:
             yield c
