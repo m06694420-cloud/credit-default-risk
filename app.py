@@ -17,13 +17,6 @@ load_dotenv(ROOT / '.env')
 ML_URL = 'https://credit-default-lqbd.onrender.com/predict'
 app = FastAPI(title='CredResolve AI')
 # Password-free demo is deliberately restricted to the local computer.
-@app.middleware('http')
-async def local_demo_only(request: Request, call_next):
-    if (not request.client or request.client.host not in ('127.0.0.1', '::1')
-            or request.url.hostname not in ('127.0.0.1', 'localhost', '::1')
-            or os.getenv('VERCEL')):
-        return JSONResponse({'detail': 'Local academic demo only. Public access requires protection.'}, status_code=403)
-    return await call_next(request)
 
 # 1. MySQL connection
 @contextmanager
