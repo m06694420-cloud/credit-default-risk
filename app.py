@@ -162,7 +162,12 @@ def create_customer(body: NewCustomer, user=Depends(current_user)):
 def customers(user=Depends(current_user)):
     sql = '''SELECT c.*,u.email,p.probability,p.threshold_value,p.source,p.created_at
         FROM customers c LEFT JOIN users u ON c.user_id=u.id
-        LEFT JOIN predictions p ON p.id=(SELECT MAX(id) FROM predictions WHERE customer_id=c.id)'''
+        LEFT JOIN (
+            SELECT customer_id, MAX(id) AS latest_id
+            FROM predictions
+            GROUP BY customer_id
+        ) latest ON latest.customer_id=c.id
+        LEFT JOIN predictions p ON p.id=latest.latest_id'''
     with db() as c:
         if user['role'] == 'customer':
             c.execute(sql+' WHERE c.id=%s ORDER BY c.id', (user['id'],))
