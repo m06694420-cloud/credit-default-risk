@@ -17,22 +17,21 @@ load_dotenv(ROOT / '.env')
 ML_URL = 'https://credit-default-lqbd.onrender.com/predict'
 app = FastAPI(title='CredResolve AI')
 # Password-free demo is deliberately restricted to the local computer.
+@app.middleware('http')
+async def local_demo_only(request: Request, call_next):
+    if (not request.client or request.client.host not in ('127.0.0.1', '::1')
+            or request.url.hostname not in ('127.0.0.1', 'localhost', '::1')
+            or os.getenv('VERCEL')):
+        return JSONResponse({'detail': 'Local academic demo only. Public access requires protection.'}, status_code=403)
+    return await call_next(request)
 
 # 1. MySQL connection
 @contextmanager
 def db():
-    conn = pymysql.connect(
-        host=os.getenv('DB_HOST'),
-        port=int(os.getenv('DB_PORT', '4000')),
-        user=os.getenv('DB_USER'),
-        password=os.getenv('DB_PASSWORD'),
-        database='credresolve_demo',
-        ssl={
-            'ca': os.getenv('CA_PATH'),
-            'check_hostname': True
-        },
-        cursorclass=pymysql.cursors.DictCursor
-    )
+    conn = pymysql.connect(host=os.getenv('DB_HOST', 'localhost'),
+        port=int(os.getenv('DB_PORT', '3306')), user=os.getenv('DB_USER', 'root'),
+        password=os.getenv('DB_PASSWORD', ''), database='credresolve_demo',
+        cursorclass=pymysql.cursors.DictCursor)
     try:
         with conn.cursor() as c:
             yield c
@@ -162,12 +161,7 @@ def create_customer(body: NewCustomer, user=Depends(current_user)):
 def customers(user=Depends(current_user)):
     sql = '''SELECT c.*,u.email,p.probability,p.threshold_value,p.source,p.created_at
         FROM customers c LEFT JOIN users u ON c.user_id=u.id
-        LEFT JOIN (
-            SELECT customer_id, MAX(id) AS latest_id
-            FROM predictions
-            GROUP BY customer_id
-        ) latest ON latest.customer_id=c.id
-        LEFT JOIN predictions p ON p.id=latest.latest_id'''
+        LEFT JOIN predictions p ON p.id=(SELECT MAX(id) FROM predictions WHERE customer_id=c.id)'''
     with db() as c:
         if user['role'] == 'customer':
             c.execute(sql+' WHERE c.id=%s ORDER BY c.id', (user['id'],))
